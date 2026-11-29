@@ -150,12 +150,23 @@ kompilator nie pozwala odwołać się do klasy z~zestawu, który nie został zad
 zależność, więc niezamierzone powiązania pomiędzy modułami są wykrywane na etapie
 kompilacji, a~nie przeglądu kodu.
 
+Podział ten realizuje zasadę ukrywania informacji sformułowaną przez Parnasa: granice
+modułów należy wyznaczać wokół decyzji projektowych, które mogą się zmieniać, tak aby
+zmiana jednej z~nich dotykała tylko jednego modułu \cite{parnas}. W~literaturze
+z~zakresu architektury oprogramowania modułowość i~jawne zależności są wskazywane jako
+podstawowe środki osiągania modyfikowalności i~testowalności systemu \cite{bass}, a~opisy
+architektury silników gier podkreślają, że warstwy i~podsystemy gry powinny zależeć od
+siebie wyłącznie w~jednym kierunku \cite{gregory}.
+
 \section{Wstrzykiwanie zależności i biblioteka Zenject}
 \label{sec:di}
 
 Wstrzykiwanie zależności (\emph{Dependency Injection}) polega na tym, że obiekt nie tworzy
 ani nie wyszukuje swoich zależności, lecz otrzymuje je z~zewnątrz, najczęściej przez
-konstruktor \cite{seemann}. Miejsce, w~którym aplikacja składa graf obiektów, nazywa się
+konstruktor \cite{seemann}. Pojęcie to upowszechnił Fowler, porównując je ze wzorcem
+lokalizatora usług i~wskazując, że w~obu przypadkach klasa nie zależy od konkretnej
+implementacji, ale tylko przy wstrzykiwaniu zależności jest to widoczne w~jej interfejsie
+\cite{fowler-di}. Miejsce, w~którym aplikacja składa graf obiektów, nazywa się
 korzeniem kompozycji (\emph{composition root}). Dzięki temu klasy zależą od abstrakcji
 i~nie znają sposobu tworzenia swoich współpracowników, co ułatwia wymianę implementacji
 i~testowanie. Alternatywą powszechną w~projektach Unity są singletony oraz lokalizator
@@ -211,7 +222,13 @@ Podstawą jest wzorzec obserwatora \cite{gof}: obiekt obserwowany (\emph{observa
 publikuje kolejne wartości, a~zarejestrowani obserwatorzy otrzymują je w~kolejności
 publikacji. Biblioteki z~rodziny ReactiveX rozszerzają ten wzorzec o~operatory, takie jak
 filtrowanie, łączenie i~przekształcanie strumieni, oraz o~jednolity sposób kończenia
-subskrypcji \cite{reactivex}.
+subskrypcji \cite{reactivex}. Przegląd Bainomugishy i~współautorów klasyfikuje języki
+i~biblioteki reaktywne m.in. według sposobu propagacji zmian (wypychanie lub pobieranie
+wartości) oraz reprezentacji zdarzeń i~wartości zmiennych w~czasie \cite{bainomugisha};
+R3 należy do grupy bibliotek opartych na wypychaniu zdarzeń do obserwatorów. Meijer,
+współtwórca Reactive Extensions, opisuje strumień zdarzeń jako dualny odpowiednik kolekcji
+przeglądanej iteratorem, co pozwala stosować do zdarzeń te same operatory, co do zapytań
+na danych \cite{meijer}.
 
 W~ekosystemie Unity przez wiele lat standardem była biblioteka UniRx \cite{unirx}.
 W~lutym 2024 roku jej repozytorium zostało zarchiwizowane, a~opis projektu odsyła do
@@ -291,7 +308,12 @@ jednego miejsca po przecinku.
 \section{Wzorce projektowe stosowane w grach}
 
 Oprócz wzorców omówionych wyżej w~projekcie wykorzystano kilka rozwiązań typowych dla
-programowania gier \cite{nystrom}. Fabryka (\emph{Factory}) skupia w~jednym miejscu
+programowania gier \cite{nystrom}. Badania Ampatzoglou i~Chatzigeorgiou nad zastosowaniem
+wzorców projektowych w~grach wskazują, że ich użycie zwiększa elastyczność i~ułatwia
+utrzymanie kodu, choć kosztem większej liczby klas \cite{ampatzoglou}, co odpowiada
+obserwacjom z~niniejszego projektu (rozdział~\ref{rozdz:zakonczenie}). Szerszy przegląd
+badań nad inżynierią oprogramowania gier przedstawili Ampatzoglou i~Stamelos
+\cite{ampatzoglou-review}. Fabryka (\emph{Factory}) skupia w~jednym miejscu
 tworzenie obiektów określonego rodzaju; w~grze fabryki tworzą kulę, monety, przeciwników
 i~efekty cząsteczkowe, korzystając z~kontenera Zenject. Pula obiektów (\emph{Object Pool})
 polega na jednorazowym utworzeniu zestawu obiektów i~ich wielokrotnym użyciu zamiast

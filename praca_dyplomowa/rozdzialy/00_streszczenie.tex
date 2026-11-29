@@ -15,10 +15,11 @@ dociera do punktu końcowego poziomu. Gra obejmuje trzy poziomy, system punktów
 i~leczenia, pola przyspieszające, odbijacze, obracające się belki, ruchome ściany, losowy
 wiatr, minimapę oraz pomiar czasu z~zapisem najlepszych wyników. Część inżynierska pracy
 dotyczy architektury aplikacji: kompozycji zależności z~użyciem biblioteki Zenject, podziału
-kodu na 50~zestawów kompilacji (\emph{assembly definitions}), oddzielenia logiki rozgrywki
+kodu na 53~zestawy kompilacji (\emph{assembly definitions}), oddzielenia logiki rozgrywki
 od komponentów silnika, interfejsu użytkownika w~podejściu MVVM oraz obsługi zdarzeń
 za pomocą biblioteki reaktywnej R3 i~operacji asynchronicznych UniTask. Parametry rozgrywki
-są wczytywane z~plików JSON, a~efekty cząsteczkowe korzystają z~puli obiektów. W~pracy opisano także testy
+są wczytywane z~plików JSON, a~efekty cząsteczkowe korzystają z~puli obiektów. Podstawową platformą jest komputer z~systemem Windows,
+a~dodatkową -- system Android, na którym grę przetestowano i~zmierzono jej wydajność. W~pracy opisano także testy
 funkcjonalne oraz zmiany wprowadzone na podstawie sesji testowych rozgrywki.
 
 \vspace{18pt}
@@ -33,11 +34,13 @@ the level, avoids enemies and moving obstacles, and reaches the finish point tha
 once every coin has been collected. The game contains three levels, health and healing,
 boost pads, bumpers, spinning bars, moving walls, random wind, a~minimap and a~level timer
 with stored best times. The engineering part concerns the application architecture:
-dependency injection with the Zenject framework, code split into 50 assembly definitions,
+dependency injection with the Zenject framework, code split into 53 assembly definitions,
 game logic kept apart from engine components, a~user interface following the MVVM pattern,
 and event handling built on the reactive library R3 together with UniTask for asynchronous
 operations. Gameplay parameters are loaded from JSON files and particle effects are reused
-through an object pool. The thesis also describes functional testing and the changes made after play-testing
+through an object pool. The primary platform is a~Windows PC; Android is an additional platform
+on which the game was tested and its performance was measured.
+The thesis also describes functional testing and the changes made after play-testing
 sessions.
 \end{otherlanguage}
 \endgroup

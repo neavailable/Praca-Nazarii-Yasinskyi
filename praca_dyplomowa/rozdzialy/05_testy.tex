@@ -13,12 +13,16 @@ po których wprowadzano poprawki w~mechanikach.
 
 \section{Środowisko i metoda testów}
 
-Testy funkcjonalne i~sesje testowe rozgrywki przeprowadzono w~edytorze Unity 2022.3.60f1
-na dwóch komputerach: stacjonarnym z~procesorem AMD Ryzen~5 9600X, 32~GB pamięci
+Większość testów przeprowadzono na platformie podstawowej. Testy funkcjonalne i~sesje
+testowe rozgrywki wykonano w~edytorze Unity 2022.3.60f1 na dwóch komputerach: stacjonarnym z~procesorem AMD Ryzen~5 9600X, 32~GB pamięci
 operacyjnej i~kartą graficzną AMD Radeon RX~9070~XT (podrozdział~3.4.1) oraz na laptopie
 HP, z~użyciem myszy jako urządzenia wejściowego. Uruchomienie gry na dwóch maszynach
 o~wyraźnie różnej wydajności pozwoliło sprawdzić, że rozgrywka nie zależy od liczby klatek
-obrazu, ponieważ ruch kuli i~przeszkód jest obliczany w~stałym kroku fizyki.
+obrazu, ponieważ ruch kuli i~przeszkód jest obliczany w~stałym kroku fizyki. Akcja
+wejściowa ma wspólną definicję dla myszy i~ekranu dotykowego, więc różnice pomiędzy
+platformami ograniczają się do odczytu pozycji wskaźnika (podrozdział~\ref{sec:sterowanie}).
+Wersję na platformę dodatkową, czyli system Android, sprawdzono na telefonie; testy te
+i~pomiary wydajności opisano w~podrozdziale~\ref{sec:android}.
 W~trakcie sesji testowych oceniano przede wszystkim wygodę sterowania, czytelność interfejsu
 i~poziom trudności, a~ich wyniki opisano w~podrozdziale~\ref{sec:poprawki}.
 
@@ -92,12 +96,20 @@ tworzenia kuli do etapu inicjalizacji kontenera, np. do klasy implementującej i
 
 \section{Walidacja konfiguracji i procesu budowania}
 
-Pliki konfiguracyjne są sprawdzane automatycznie przed każdym budowaniem aplikacji
-(listing~\ref{lst:walidacja}). Walidacja obejmuje wszystkie 25 klas
+Pliki konfiguracyjne są sprawdzane automatycznie przed każdym budowaniem wersji
+instalacyjnej (listing~\ref{lst:walidacja}). Walidacja obejmuje wszystkie 27 klas
 konfiguracji, a~błąd w~dowolnym pliku przerywa budowanie z~komunikatem wskazującym klasę
 i~przyczynę. W~ten sposób wykrywane są brakujące pliki, sekcje i~wartości, a~także
 niezgodność nazw pól JSON z~parametrami konstruktorów klas danych. Proces budowania
 dodatkowo weryfikuje, czy wszystkie sceny wskazane w~ustawieniach istnieją w~projekcie.
+Po dodaniu reguł poziomów, których klasa konfiguracji przyjmuje nazwę poziomu, sama
+walidacja okazała się błędna: wersja z~listingu~\ref{lst:walidacja} zakłada konstruktor
+bezparametrowy, więc zgłaszała wyjątek, który przerywał przygotowanie budowania jeszcze
+przed skopiowaniem bibliotek Firebase. Błąd ujawnił się podczas budowania wersji na
+Androida; walidację rozszerzono tak, aby klasy z~parametrem były sprawdzane osobno dla
+każdego poziomu ujętego w~ustawieniach budowania.
+Budowanie wersji instalacyjnej tym procesem zakończyło się powodzeniem, a~wynikowy plik APK
+ma rozmiar \ApkRozmiar{}.
 
 \section{Testy rozgrywki i wprowadzone poprawki}
 \label{sec:poprawki}
@@ -115,17 +127,17 @@ w~tabeli~\ref{tab:poprawki}. Zmiany te wprowadzano w~kolejnych wersjach projektu
     \toprule
     \textbf{Zaobserwowany problem} & \textbf{Wprowadzona zmiana} \\
     \midrule
-    Sterowanie przechyłem (trzy tryby do wyboru w~ustawieniach) okazało się
+    Sterowanie przechyłem urządzenia (trzy tryby do wyboru w~ustawieniach) okazało się
     nieprecyzyjne & usunięto sterowanie przechyłem i~okno ustawień, pozostawiając wyłącznie
     gest przeciągnięcia \\
-    Kula zatrzymana za ścianą bywała niewidoczna i~nie dało się jej kliknąć & dodano
+    Kula zatrzymana za ścianą bywała niewidoczna i~nie dało się jej dotknąć & dodano
     przycisk \emph{Push}, aktywny tylko przy nieruchomej kuli \\
     Wiatr działający wyłącznie na toczącą się kulę był odbierany jako nieprzewidywalny & wiatr
     stał się stałym, łagodnym dryfem działającym również na stojącą kulę; w~interfejsie
     pozostawiono tylko strzałkę kierunku \\
     Kula dociśnięta wiatrem do ściany obracała się w~miejscu & obrót siatki liczony
     z~rzeczywistego przemieszczenia, a~nie z~zadanej prędkości \\
-    Kula stojąca wewnątrz pola przyspieszającego lub apteczki nie reagowała na kliknięcie &
+    Kula stojąca wewnątrz pola przyspieszającego lub apteczki nie reagowała na dotyk &
     rzutowanie promienia z~pominięciem wyzwalaczy \\
     Ruchome przeszkody mogły zakleszczyć kulę lub ciągnąć ją za sobą & komponent
     \klasa{ObstacleKnocker} odpychający kulę od punktu styku \\
@@ -139,7 +151,7 @@ w~tabeli~\ref{tab:poprawki}. Zmiany te wprowadzano w~kolejnych wersjach projektu
 
 \section{Wydajność i zarządzanie pamięcią}
 
-Najbardziej rozbudowany, trzeci poziom zawiera 89~przeciwników, 82~monety oraz
+Najbardziej rozbudowany, trzeci poziom zawiera 39~przeciwników (w~tym 5~ścigających), 82~monety oraz
 kilkadziesiąt przeszkód i~pól specjalnych (tabela~\ref{tab:poziomy}). Wszystkie te obiekty,
 łącznie z~pulą efektów cząsteczkowych, są tworzone raz, podczas wczytywania poziomu,
 a~w~trakcie rozgrywki są jedynie aktywowane i~dezaktywowane. Ruch przeszkód i~przeciwników
@@ -157,6 +169,81 @@ bez tworzenia pośrednich napisów. Subskrypcje są zwalniane razem z~obiektami,
 utworzyły; pośrednio potwierdza to scenariusz automatyczny, w~którym kolejne wczytania scen
 nie powodowały wyjątków wynikających z~odwołań do zniszczonych obiektów.
 
-W~ramach pracy nie wykonano systematycznych pomiarów liczby klatek na sekundę. Pomiary
-takie, wykonane narzędziem Unity Profiler na komputerach o~różnej wydajności, stanowią
-naturalny element dalszych prac.
+Wpływ tych rozwiązań na działanie gry zmierzono na platformie dodatkowej, na której
+ograniczenia sprzętowe są największe (podrozdział~\ref{sec:android}).
+
+\section{Testy na platformie dodatkowej (Android) i pomiary wydajności}
+\label{sec:android}
+
+Android nie jest główną platformą gry, ale ponieważ sterowanie i~interfejs działają
+również na ekranie dotykowym, wersję mobilną przetestowano na telefonie
+\TelefonTestowy{} z~systemem Android~16 (API~36). Według danych zapisanych przez
+aplikację urządzenie ma ośmiordzeniowy procesor ARM64 o~taktowaniu do 2,4~GHz, procesor
+graficzny Mali-G68 obsługiwany przez interfejs Vulkan, około 5,3~GB dostępnej pamięci
+operacyjnej oraz ekran o~rozdzielczości 2340$\times$1080 pikseli i~gęstości 450~dpi. Na
+urządzeniu zainstalowano plik APK zbudowany skryptem opisanym
+w~rozdziale~\ref{rozdz:implementacja}. W~dwóch sesjach (łącznie około 11~minut) przechodzono
+z~menu kolejno do poziomów 1, 2 i~3, sterując kulą palcem i~wracając za każdym razem do
+menu. Wszystkie sceny wczytały się poprawnie, sterowanie dotykowe i~ekran zasad działały,
+a~aplikacja nie uległa awarii ani nie została zamknięta przez system.
+
+Pomiary wydajności wykonano komponentem \klasa{PerformanceLogger}
+(rozdział~\ref{rozdz:implementacja}), który co sekundę zapisuje do pliku CSV liczbę klatek
+na sekundę, czasy klatek oraz zużycie pamięci. Obie sesje dały 642 próbki jednosekundowe:
+151 w~menu, 276 na poziomie~1, 122 na poziomie~2 i~76 na poziomie~3 (pozostałe przypadają
+na ekran wczytywania). Rozgrywka obejmowała strzały, zbieranie monet i~zderzenia
+z~przeszkodami. Najniższą liczbę klatek i~najdłuższą klatkę podano z~pominięciem dwóch
+pierwszych sekund po wczytaniu sceny, w~których trwa inicjalizacja obiektów. Wyniki
+zestawiono w~tabeli~\ref{tab:wydajnosc}, a~pliki źródłowe dołączono do pracy
+(załącznik~A).
+
+\begin{table}[!htb]
+  \centering
+  \caption{Wyniki pomiarów wydajności na telefonie \TelefonTestowy; \zrodloWlasne}
+  \label{tab:wydajnosc}
+  \begin{tabular}{l c c c c}
+    \toprule
+    \textbf{Parametr} & \textbf{Menu} & \textbf{Poziom 1} & \textbf{Poziom 2} & \textbf{Poziom 3} \\
+    \midrule
+    Czas pomiaru [s] & 151 & 276 & 122 & 76 \\
+    Aktywne obiekty & 33 & 765 & 1031 & 1543 \\
+    Średnia liczba klatek [kl./s] & 29,8 & 30,0 & 30,0 & 30,0 \\
+    Najniższa liczba klatek [kl./s] & 26,1 & 30,0 & 30,0 & 30,0 \\
+    Najdłuższa klatka [ms] & 116,6 & 34,6 & 34,6 & 34,3 \\
+    Pamięć przydzielona, średnio [MB] & 92,6 & 99,6 & 100,5 & 103,3 \\
+    Pamięć przydzielona, maks. [MB] & 96,1 & 99,9 & 100,7 & 103,5 \\
+    Pamięć zarezerwowana (maks.) [MB] & 197,4 & 176,4 & 177,4 & 197,4 \\
+    Sterta zarządzana, zajęta (śr.) [MB] & 4,1 & 5,7 & 5,6 & 5,8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Na wszystkich poziomach gra utrzymywała stałe 30~klatek na sekundę, a~najdłuższa klatka
+nie przekroczyła 35~ms, czyli nie wystąpiły zauważalne przycięcia. Wartość 30~kl./s nie
+wynika z~ograniczeń telefonu, lecz z~ustawień projektu: docelowa liczba klatek nie jest
+ustawiona (\kod{Application.targetFrameRate} $= -1$), a~w~takim przypadku Unity na
+Androidzie domyślnie ogranicza ją do 30~kl./s. Trzykrotny wzrost liczby aktywnych obiektów
+między poziomem~1 a~poziomem~3 nie zmienił płynności, co oznacza, że przy tym limicie
+urządzenie miało zapas mocy. Krótkie spadki (do 24--28~kl./s, pojedyncze klatki
+100--270~ms) występowały tylko w~pierwszej sekundzie po wczytaniu poziomu, podczas tworzenia
+jego obiektów, oraz w~sekundzie powrotu do menu. Poza tym jedyny spadek zarejestrowano raz
+w~menu (26,1~kl./s, klatka 116,6~ms); jego przyczyny nie ustalono. Podczas startu
+aplikacji najdłuższa klatka trwała 2,4--2,6~s; ta sekunda nie została uwzględniona
+w~tabeli.
+
+Pamięć przydzielona przez silnik rosła wraz z~zawartością poziomu, od 92,6~MB w~menu do
+103,3~MB na poziomie~3, i~w~obrębie każdej sceny pozostawała praktycznie stała. Po
+pierwszym powrocie do menu wynosiła ok. 95,5~MB, czyli o~4~MB więcej niż po starcie,
+i~przy kolejnych powrotach już nie rosła (95,3--96,1~MB). Nie wskazuje to na wycieki
+pamięci przy zmianach scen. Sterta zarządzana jest niewielka (ok. 6~MB zajętych z~7,8~MB),
+a~licznik odśmieceń rósł głównie przy wczytywaniu scen: w~trakcie rozgrywki na poziomie~1
+zarejestrowano 3~odśmiecenia w~ciągu 183~s, a~na poziomach 2 i~3 najwyżej jedno. Zgadza się to
+z~analizą alokacji z~poprzedniego podrozdziału. W~ciągu ok. 20~minut od pierwszego
+uruchomienia poziom naładowania baterii spadł z~47\% do 44\%.
+
+Pomiar ma ograniczony zakres: obejmuje jedno urządzenie i~krótkie sesje. Na badanym
+telefonie interfejs \klasa{FrameTimingManager} nie zwrócił czasów pracy wątku głównego
+procesora i~procesora graficznego, dlatego obciążenie oceniono pośrednio, na podstawie
+czasu klatek. Z~powodu limitu 30~kl./s pomiar nie pokazuje też, jaką płynność gra
+osiągnęłaby bez tego ograniczenia. Pełniejsze testy na kilku urządzeniach o~różnej
+rozdzielczości i~gęstości pikseli ekranu wskazano jako kierunek dalszych prac.

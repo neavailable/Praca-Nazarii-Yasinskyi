@@ -37,6 +37,8 @@ namespace BallFinisher.Editor
 
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            // CPU and GPU frame times for the performance log (Diagnostics/PerformanceLogger).
+            PlayerSettings.enableFrameTimingStats = true;
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
 
@@ -72,14 +74,29 @@ namespace BallFinisher.Editor
                          .Where(t => !t.IsAbstract && t.BaseType != null && t.BaseType.IsGenericType &&
                                      t.BaseType.GetGenericTypeDefinition() == typeof(AbstractConfiguration<>)))
             {
-                object configuration = Activator.CreateInstance(type);
-                try
+                // Most configurations have a fixed section; per-level ones take the level (scene) name.
+                bool perLevel = type.GetConstructor(Type.EmptyTypes) == null && type.GetConstructor(new[] { typeof(string) }) != null;
+                object[][] argumentSets = perLevel
+                    ? EditorBuildSettings.scenes
+                        .Where(scene => scene.enabled)
+                        .Select(scene => Path.GetFileNameWithoutExtension(scene.path))
+                        .Where(name => name.StartsWith("Level", StringComparison.Ordinal))
+                        .Select(name => new object[] { name })
+                        .ToArray()
+                    : new[] { Array.Empty<object>() };
+
+                foreach (object[] arguments in argumentSets)
                 {
-                    type.GetMethod("Load").Invoke(configuration, null);
-                }
-                catch (Exception exception)
-                {
-                    throw new BuildFailedException($"Invalid configuration {type.Name}: {exception.GetBaseException().Message}");
+                    try
+                    {
+                        object configuration = Activator.CreateInstance(type, arguments);
+                        type.GetMethod("Load").Invoke(configuration, null);
+                    }
+                    catch (Exception exception)
+                    {
+                        string section = arguments.Length > 0 ? $" ({arguments[0]})" : "";
+                        throw new BuildFailedException($"Invalid configuration {type.Name}{section}: {exception.GetBaseException().Message}");
+                    }
                 }
             }
         }
@@ -93,7 +110,8 @@ namespace BallFinisher.Editor
                 throw new BuildFailedException("Firebase App package is missing.");
 
             string source = Path.Combine(package.resolvedPath, "Firebase/m2repository");
-            string destination = Path.GetFullPath("Library/AndroidFirebaseRepository");
+            // Relative to the project, not the process working directory: the build may run on a copy of the project.
+            string destination = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Library", "AndroidFirebaseRepository");
             if (!Directory.Exists(source))
                 throw new BuildFailedException($"Firebase Maven repository is missing: {source}");
 

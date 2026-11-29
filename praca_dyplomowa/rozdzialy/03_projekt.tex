@@ -5,16 +5,18 @@
 \label{rozdz:projekt}
 
 W~rozdziale przedstawiono koncepcję rozgrywki wraz z~zestawieniem elementów występujących
-na planszach, wymagania funkcjonalne i~niefunkcjonalne, środowisko pracy i~ograniczenia,
-przypadki użycia oraz projekt architektury oprogramowania.
+na planszach i~planami poziomów, profil docelowego użytkownika (personę), wymagania
+funkcjonalne i~niefunkcjonalne, środowisko pracy i~ograniczenia, przypadki użycia oraz
+projekt architektury oprogramowania.
 
 \section{Koncepcja gry i zasady rozgrywki}
 
 Gracz steruje kulą umieszczoną na płaskiej planszy otoczonej ścianami. Kamera śledzi kulę
 z~góry i~z~tyłu, pod stałym kątem, dzięki czemu widoczny jest fragment planszy wokół kuli,
 a~pełny układ poziomu pokazuje minimapa w~prawym górnym rogu ekranu. Strzał wykonuje się,
-klikając kulę i~przeciągając kursor myszy w~stronę przeciwną do zamierzonego
-kierunku ruchu. W~trakcie przeciągania od kuli do kursora rysowana jest linia celownicza,
+klikając kulę i~przeciągając kursor myszy (na ekranie dotykowym -- palec) w~stronę przeciwną
+do zamierzonego kierunku ruchu. W~trakcie przeciągania od kuli do wskaźnika rysowana jest
+linia celownicza,
 a~po zwolnieniu kula rusza z~mocą proporcjonalną do długości gestu. Kolejny strzał można
 wykonać w~dowolnym momencie, także gdy kula jeszcze się toczy.
 
@@ -26,6 +28,16 @@ Przeciwnika można też pokonać, trafiając w~jego wrażliwą część, co uruc
 które przywracają 30~punktów, ale nie więcej niż do wartości początkowej. Apteczka
 pozostaje na planszy, jeśli kula przejedzie przez nią z~pełnym zdrowiem. Pozostałe elementy
 rozgrywki zestawiono w~tabeli~\ref{tab:elementy}.
+
+Poziomy różnią się poziomem trudności. Każdy ma limit czasu (5:00, 5:30 i~8:00 minut),
+odliczany od rozpoczęcia gry; jego upływ kończy rozgrywkę przegraną. Niebieskie zegary
+dodają czas, a~czerwone pułapki czasu go odejmują. Wartość monet rośnie z~poziomem (mnożnik
+1, 2 i~3), a~każdy kolejny poziom wprowadza nowy typ przeciwnika: na drugim pojawiają się
+patrolujące kaktusy, na trzecim -- ścigający, którzy podążają za kulą, gdy ta znajdzie
+się w~ich pobliżu. Poziomy mają odrębną oprawę (łąka, pustynia i~noc), a~zdarzenia
+rozgrywki są sygnalizowane krótkimi efektami dźwiękowymi i~cząsteczkowymi. Przed
+rozpoczęciem poziomu wyświetlany jest ekran zasad z~listą elementów obecnych na danym
+poziomie, z~których każdy jest opisany ikoną wyrenderowaną z~modelu obiektu.
 
 \begin{table}[!htb]
   \centering
@@ -40,6 +52,8 @@ rozgrywki zestawiono w~tabeli~\ref{tab:elementy}.
     Moneta & dodaje wartość do licznika, odblokowuje metę & wartość 20 \\
     Kaktus & patroluje odcinek pomiędzy dwoma punktami & 29 obrażeń, prędkość 3 \\
     Grzyb & nieruchomy, losowo obrócony & 17 obrażeń \\
+    Ścigający & goni kulę w~promieniu 9, nie można go pokonać & 15 obrażeń, prędkość 2 \\
+    Zegar / pułapka czasu & zmienia pozostały czas poziomu & +15--20 s / $-$10--20 s \\
     Apteczka & przywraca zdrowie, maks. do 100 & +30 punktów \\
     Pole przyspieszające & wyrzuca kulę wzdłuż strzałek & +20, prędkość maks. 35 \\
     Odbijacz & odpycha kulę od swojego środka & +12, prędkość maks. 30 \\
@@ -53,9 +67,12 @@ rozgrywki zestawiono w~tabeli~\ref{tab:elementy}.
 
 Przygotowano trzy poziomy. Ich zawartość odczytano z~plików scen i~przedstawiono
 w~tabeli~\ref{tab:poziomy}. Pierwszy poziom zawiera wyłącznie nieruchomych przeciwników
-(grzyby), drugi wyłącznie patrolujące kaktusy, a~trzeci łączy oba typy i~ma dwukrotnie
-więcej monet niż pierwszy. Każdy poziom zawiera też jedną metę i~jeden punkt startowy kuli.
-Układ pierwszego poziomu w~rzucie z~góry pokazano na rysunku~\ref{rys:poziom1-gora}.
+(grzyby), drugi wyłącznie patrolujące kaktusy, a~trzeci łączy oba typy ze ścigającymi i~ma
+ponad dwukrotnie więcej monet niż pierwszy. Każdy poziom zawiera też jedną metę i~jeden
+punkt startowy kuli. Plany wszystkich poziomów przedstawiono na
+rysunkach~\ref{rys:plan1}--\ref{rys:plan3}. Wygenerował je skrypt edytora, który odczytuje
+położenie ścian i~obiektów ze sceny i~zapisuje rzut z~góry w~formacie SVG; przerywane
+odcinki oznaczają trasy patroli kaktusów i~zakres ruchu ruchomych ścian.
 
 \begin{table}[!htb]
   \centering
@@ -67,30 +84,79 @@ Układ pierwszego poziomu w~rzucie z~góry pokazano na rysunku~\ref{rys:poziom1-
     \midrule
     Wymiary obszaru gry [m] & 76 $\times$ 104 & 104 $\times$ 80 & 108 $\times$ 87 \\
     Segmenty ścian & 29 & 50 & 43 \\
-    Monety & 34 & 42 & 82 \\
-    Grzyby / kaktusy & 44 / 0 & 0 / 35 & 56 / 33 \\
-    Apteczki & 7 & 8 & 8 \\
-    Pola przyspieszające & 11 & 12 & 12 \\
-    Odbijacze & 11 & 13 & 14 \\
-    Obracające się belki & 5 & 6 & 6 \\
-    Ruchome ściany & 4 & 5 & 5 \\
+    Monety (mnożnik wartości) & 34 (×1) & 42 (×2) & 82 (×3) \\
+    Grzyby / kaktusy / ścigający & 18 / 0 / 0 & 0 / 22 / 0 & 21 / 13 / 5 \\
+    Apteczki & 3 & 3 & 3 \\
+    Zegary / pułapki czasu & 3 / 0 & 4 / 2 & 4 / 3 \\
+    Pola przyspieszające & 4 & 5 & 6 \\
+    Odbijacze & 3 & 5 & 6 \\
+    Obracające się belki & 0 & 2 & 3 \\
+    Ruchome ściany & 0 & 2 & 3 \\
+    Limit czasu [min] & 5:00 & 5:30 & 8:00 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.86\textwidth]{rysunki/plany/poziom1}
+  \caption{Plan poziomu 1 (łatwy, oprawa „łąka”); S -- start kuli, F -- meta; \zrodloWlasne}
+  \label{rys:plan1}
+
+  \vspace{6mm}
+  \includegraphics[width=\textwidth]{rysunki/plany/poziom2}
+  \caption{Plan poziomu 2 (średni, oprawa „pustynia”); \zrodloWlasne}
+  \label{rys:plan2}
+\end{figure}
+
 \begin{figure}[!htb]
   \centering
-  \zrzut[0.44\textwidth]{poziom1_widok_z_gory}
-  \caption{Rzut z~góry pierwszego poziomu wykonany kamerą ortograficzną. Kolorowe znaczniki
-    minimapy oznaczają: niebieski -- kulę, czerwone -- przeciwników, zielone -- apteczki;
-    różowe pierścienie to odbijacze, pomarańczowe prostokąty -- pola przyspieszające,
-    odcinki z~ciemnym punktem -- obracające się belki; \zrodloWlasne}
-  \label{rys:poziom1-gora}
+  \includegraphics[width=\textwidth]{rysunki/plany/poziom3}
+  \caption{Plan poziomu 3 (trudny, oprawa „noc”); \zrodloWlasne}
+  \label{rys:plan3}
 \end{figure}
 
 Na ekranie rozgrywki stale widoczne są licznik monet, czas przejścia poziomu, strzałka
 wiatru, minimapa, pasek i~liczba punktów życia, przycisk \emph{Push} oraz panel prędkości
 i~kąta obrotu kuli (rysunek~\ref{rys:hud-wstep}).
+
+\section{Profil użytkownika (persona)}
+\label{sec:persona}
+
+Aby decyzje projektowe odnosiły się do konkretnego odbiorcy, przygotowano personę, czyli
+fikcyjny, ale typowy profil gracza z~grupy docelowej \cite{cooper,pruitt}. Grupą docelową są
+osoby w~wieku około 16--30 lat, które grają okazjonalnie, w~krótkich sesjach, na komputerze
+lub telefonie, i~oczekują gry zrozumiałej bez samouczka. Personę zestawiono
+w~tabeli~\ref{tab:persona}.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Persona docelowego użytkownika gry; \zrodloWlasne}
+  \label{tab:persona}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X}
+    \toprule
+    \textbf{Cecha} & \textbf{Opis} \\
+    \midrule
+    Imię i~wiek & Kamil, 22 lata, student informatyki \\
+    Sprzęt & laptop z~myszą; okazjonalnie telefon z~systemem Android \\
+    Nawyki & gra w~przerwach między zajęciami i~wieczorem, sesje po 5--15 minut; lubi gry
+      z~prostym sterowaniem i~mierzalnym postępem (rekordy czasu) \\
+    Cele & przejść poziom bez czytania instrukcji, poprawić własny najlepszy czas, zobaczyć
+      postęp w~statystykach \\
+    Frustracje & nieczytelne zasady, sytuacje bez wyjścia (zablokowana kula), losowość
+      odbierana jako niesprawiedliwa, długie ekrany ładowania \\
+    Umiejętności & zna konwencje gier zręcznościowych, ale nie gra rywalizacyjnie \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Persona miała bezpośredni wpływ na projekt. Krótkie sesje przełożyły się na poziomy
+przechodzone w~kilka minut i~limit czasu widoczny przez całą rozgrywkę. Oczekiwanie gry
+zrozumiałej bez samouczka uzasadnia sterowanie jednym gestem oraz ekran zasad z~ikonami
+elementów przed każdym poziomem. Frustracja związana z~sytuacjami bez wyjścia doprowadziła
+do dodania przycisku \emph{Push}, a~chęć mierzenia postępu -- do zapisu najlepszych czasów
+i~okna statystyk. Sprzęt persony określił też podział platform: podstawową jest komputer
+sterowany myszą, a~telefon z~systemem Android stanowi platformę dodatkową.
 
 \section{Wymagania funkcjonalne}
 
@@ -112,6 +178,8 @@ reakcje systemu na zdarzenia rozgrywki:
   \item działanie przeszkód ruchomych, pól przyspieszających, odbijaczy i~wiatru,
   \item wypchnięcie nieruchomej kuli w~losowym kierunku przyciskiem \emph{Push},
   \item wyświetlanie minimapy, kierunku wiatru, prędkości i~kąta obrotu kuli,
+  \item wyświetlenie przed poziomem ekranu zasad z~opisem i~ikonami elementów poziomu,
+  \item limit czasu poziomu modyfikowany przez zegary i~pułapki czasu,
   \item pomiar czasu przejścia poziomu, zapis najlepszego czasu, łącznego czasu gry
         i~największej liczby zebranych monet,
   \item prezentacja statystyk wszystkich poziomów w~oknie dostępnym z~menu głównego,
@@ -124,8 +192,10 @@ Wymagania niefunkcjonalne dotyczą technologii, jakości kodu i~parametrów dzia
 aplikacji:
 \begin{itemize}[leftmargin=1.9cm, itemsep=1pt]
   \item implementacja w~silniku Unity 2022.3 LTS w~języku C\#,
-  \item działanie w~edytorze Unity w~systemie Windows,
-  \item obsługa wejścia z~myszy i~ekranu dotykowego przez jedną definicję akcji,
+  \item działanie na komputerze z~systemem Windows (platforma podstawowa) oraz dodatkowo na
+        urządzeniach z~systemem Android w~wersji 9 (API~28) lub nowszej, z~architekturą
+        ARMv7 lub ARM64,
+  \item obsługa wejścia z~ekranu dotykowego i~myszy przez jedną definicję akcji,
   \item płynna rozgrywka; fizyka obliczana ze stałym krokiem 0{,}02~s niezależnie od
         liczby klatek obrazu,
   \item modułowa struktura kodu z~jawnymi zależnościami pomiędzy zestawami kompilacji,
@@ -146,7 +216,10 @@ aplikacji:
 Prace implementacyjne i~testy w~edytorze prowadzono na komputerze stacjonarnym
 z~procesorem AMD Ryzen~5 9600X, kartą graficzną AMD Radeon RX~9070~XT i~32~GB pamięci
 operacyjnej, pracującym pod kontrolą systemu Windows~11; dodatkowo grę uruchamiano na
-laptopie HP. Wykorzystano edytor Unity 2022.3.60f1, środowisko programistyczne JetBrains Rider oraz system kontroli wersji Git z~repozytorium
+laptopie HP. Wersję na platformę dodatkową testowano na telefonie \TelefonTestowy{}
+(podrozdział~\ref{sec:android}). Wykorzystano edytor Unity
+2022.3.60f1 z~modułami Android Build Support, Android SDK \& NDK Tools oraz OpenJDK,
+środowisko programistyczne JetBrains Rider oraz system kontroli wersji Git z~repozytorium
 w~serwisie GitHub. Biblioteki R3 i~ObservableCollections zainstalowano z~repozytorium
 NuGet za pomocą narzędzia NuGetForUnity \cite{nugetforunity}, a~UniTask jako pakiet
 menedżera pakietów Unity pobierany z~repozytorium Git. Zenject i~Appodeal dołączono
@@ -155,20 +228,27 @@ w~postaci źródłowej w~katalogu \kod{Assets}, a~Firebase jako lokalne pakiety
 
 \subsection{Środowisko uruchomieniowe}
 
-Gra jest uruchamiana na komputerze z~systemem Windows i~obsługiwana myszą. Interfejs
+Platformą podstawową jest komputer z~systemem Windows, na którym gra jest obsługiwana
+myszą; na niej prowadzono większość prac i~testów. Platformą dodatkową jest system Android.
+Ponieważ akcja wejściowa ma wspólną definicję dla myszy i~ekranu dotykowego, wersja mobilna
+nie wymagała osobnej logiki sterowania. Wersja instalacyjna na Androida jest budowana
+z~zapleczem IL2CPP, które tłumaczy kod pośredni .NET na C++ i~kompiluje go do kodu
+natywnego \cite{unity-il2cpp}, dla architektur ARMv7 i~ARM64. Minimalny poziom API
+ustawiono na~28, co odpowiada systemowi Android~9 \cite{android-api}. Interfejs
 zaprojektowano dla orientacji poziomej, a~gra nie wymaga połączenia z~siecią.
 
 \subsection{Ograniczenia działania}
 
 Analiza przyjętych rozwiązań pozwoliła wskazać następujące ograniczenia:
 \begin{itemize}[leftmargin=1.9cm, itemsep=1pt]
-  \item rozpoczęcie strzału wymaga trafienia kursorem w~kulę, co przy dużej odległości
-        kamery bywa trudne; łagodzi to przycisk \emph{Push},
-  \item wyniki są przechowywane lokalnie w~\klasa{PlayerPrefs}, więc nie są one
-        synchronizowane pomiędzy komputerami,
+  \item rozpoczęcie strzału wymaga trafienia wskaźnikiem w~kulę, co na małym ekranie
+        telefonu przy dużej odległości kamery bywa trudne; łagodzi to przycisk \emph{Push},
+  \item wyniki są przechowywane lokalnie w~\klasa{PlayerPrefs}, więc odinstalowanie
+        aplikacji je usuwa i~nie są one synchronizowane pomiędzy urządzeniami,
   \item poziomy są zaprojektowane ręcznie i~mają stałą liczbę elementów; losowe są jedynie
         kierunek i~siła wiatru, kierunek obrotu belek oraz faza ruchu ścian,
-  \item gra nie zawiera warstwy dźwiękowej,
+  \item warstwa dźwiękowa ogranicza się do krótkich, syntezowanych efektów zdarzeń, bez
+        muzyki,
   \item teksty interfejsu są dostępne wyłącznie w~języku angielskim.
 \end{itemize}
 
@@ -216,7 +296,7 @@ zaczyna odliczanie.
 
 \subsection{PU Wykonaj strzał}
 
-Gracz klika kulę i~przeciąga kursor, a~gra wyświetla linię od kuli do punktu pod kursorem.
+Gracz dotyka kuli i~przeciąga palec, a~gra wyświetla linię od kuli do punktu pod palcem.
 Po zwolnieniu gra wyznacza moc i~kierunek strzału; gest rozpoczęty poza kulą jest
 ignorowany. W~trakcie ruchu kuli gra realizuje przypadki rozszerzające:
 \begin{itemize}[leftmargin=1.9cm, itemsep=1pt]
@@ -231,7 +311,7 @@ ignorowany. W~trakcie ruchu kuli gra realizuje przypadki rozszerzające:
 \subsection{PU Wypchnij zablokowaną kulę}
 
 Kula zatrzymana przy ścianie, w~miejscu zasłoniętym dla kamery, może być niemożliwa do
-trafienia kursorem. Przycisk \emph{Push} jest aktywny wyłącznie wtedy, gdy kula stoi.
+trafienia palcem. Przycisk \emph{Push} jest aktywny wyłącznie wtedy, gdy kula stoi.
 Jego naciśnięcie nadaje kuli niewielką prędkość w~losowym kierunku, co pozwala wydostać ją
 z~takiego położenia, ale nie daje przewagi w~trakcie normalnej gry.
 

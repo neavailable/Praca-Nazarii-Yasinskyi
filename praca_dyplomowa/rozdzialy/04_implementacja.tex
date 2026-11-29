@@ -9,16 +9,16 @@ Ten rozdział opisuje, w~jaki sposób zostały one zrealizowane w~kodzie. Omówi
 strukturę projektu, wczytywanie konfiguracji, kompozycję zależności, sterowanie i~model
 ruchu kuli, przeszkody, przeciwników i~punkty życia, monety i~warunek ukończenia poziomu,
 pulę efektów cząsteczkowych, interfejs użytkownika w~podejściu MVVM, animacje
-asynchroniczne, minimapę, pomiar czasu oraz walidację konfiguracji przed budowaniem. Fragmenty
+asynchroniczne, minimapę, pomiar czasu oraz budowanie wersji na system Android. Fragmenty
 kodu pochodzą bezpośrednio z~repozytorium projektu; pominięto w~nich dyrektywy
 \kod{using}, deklaracje przestrzeni nazw oraz części niezwiązane z~omawianym zagadnieniem.
 
 \section{Struktura projektu}
 
-Kod gry znajduje się w~katalogu \sciezka{Assets/Code} i~liczy 256~plików C\# o~łącznej
-objętości około 7~tys. wierszy. Zasoby Unity (sceny, prefabrykaty, materiały, animacje)
-oraz pliki konfiguracyjne są przechowywane w~osobnych katalogach, a~kod narzędzi edytora
-w~katalogu \sciezka{Assets/Editor}. Biblioteki
+Kod gry znajduje się w~katalogu \sciezka{Assets/Code} i~liczy 270~plików C\# o~łącznej
+objętości około 7,8~tys. wierszy. Zasoby Unity (sceny, prefabrykaty, materiały, animacje)
+oraz pliki konfiguracyjne są przechowywane w~osobnych katalogach, a~kod narzędzi edytora,
+w~tym skrypt budowania wersji Android, w~katalogu \sciezka{Assets/Editor}. Biblioteki
 zewnętrzne znajdują się w~katalogach \kod{Plugins}, \kod{Appodeal}, \kod{Firebase}
 i~\kod{Packages}. Najważniejsze elementy struktury przedstawiono na
 rysunku~\ref{rys:struktura}.
@@ -28,14 +28,14 @@ rysunku~\ref{rys:struktura}.
   \begin{minipage}{0.92\textwidth}
   \dirtree{%
     .1 Assets/.
-    .2 Code/\DTcomment{kod gry podzielony na 50 zestawów kompilacji}.
+    .2 Code/\DTcomment{kod gry podzielony na 53 zestawy kompilacji}.
     .3 Configuration/\DTcomment{klasy konfiguracji i~danych, link.xml}.
     .3 Infrastructure/\DTcomment{instalatory, bindery i~fabryki Zenject}.
     .3 Main Scene/\DTcomment{kula, monety, przeciwnicy, przeszkody, interfejs}.
     .3 Main Menu/\DTcomment{piłka w~tle menu, okno statystyk}.
     .3 Loading/, Bootstrap/, All Scenes/\DTcomment{przepływ scen i~statystyki}.
     .3 Firebase Settings/, Ad Settings/\DTcomment{usługi zewnętrzne}.
-    .2 Editor/\DTcomment{walidacja przed budowaniem, konfiguracja poziomów}.
+    .2 Editor/\DTcomment{budowanie APK, konfiguracja poziomów}.
     .2 Input/\DTcomment{akcje Input System i~odczyt pozycji wskaźnika}.
     .2 Resources/.
     .3 Configurations/\DTcomment{18 plików JSON z~parametrami rozgrywki}.
@@ -49,11 +49,11 @@ rysunku~\ref{rys:struktura}.
   \label{rys:struktura}
 \end{figure}
 
-Kod podzielono na 50~zestawów kompilacji, a~dodatkowy zestaw \kod{Input} zawiera klasę
-akcji wygenerowaną przez pakiet Input System. Zestawy deklarują łącznie 136~odwołań do
-innych zestawów, zarówno projektu, jak i~bibliotek takich jak Zenject czy UniTask. 11~z~nich
+Kod podzielono na 53~zestawy kompilacji, a~dodatkowy zestaw \kod{Input} zawiera klasę
+akcji wygenerowaną przez pakiet Input System. Zestawy deklarują łącznie 150~odwołań do
+innych zestawów, zarówno projektu, jak i~bibliotek takich jak Zenject czy UniTask. 13~z~nich
 nie odwołuje się do żadnego innego zestawu (są to głównie komponenty znacznikowe i~klasy
-danych), a~najwięcej zależności (27) ma zestaw \kod{Main-Scene-Installer}, co jest zgodne
+danych), a~najwięcej zależności (28) ma zestaw \kod{Main-Scene-Installer}, co jest zgodne
 z~jego rolą korzenia kompozycji sceny poziomu. Podział zestawów na grupy przedstawia tabela~\ref{tab:asmdef}.
 
 \begin{table}[!htb]
@@ -67,13 +67,31 @@ z~jego rolą korzenia kompozycji sceny poziomu. Podział zestawów na grupy prze
     Infrastruktura & 6 & Main-Scene-Installer, Main-Menu-Installer, Loading-Installers, Bootstrap-Installer, All-Scenes-Installer, Load-Level \\
     Konfiguracja & 1 & Configuration \\
     Kula i~sterowanie & 10 & Ball, Ball-Colliders, BallDestroyer, Ball-Marker, Bounce-Animation, UI-Displayable, User-Input, Ray Points, Line-Render, Main-Camera \\
-    Obiekty planszy & 17 & Coin, Coin-Value, Enemy, Finish, Finish-Marker, Finish-Trigger, Ground, Wall, WallsMarker, Heal, Boost-Pad, Obstacles, Wind, Objects, StartPoints, Classes-Parameters, Dust-Effect \\
+    Obiekty planszy & 18 & Coin, Coin-Value, Enemy, Chaser, Finish, Finish-Marker, Finish-Trigger, Ground, Wall, WallsMarker, Heal, Boost-Pad, Obstacles, Wind, Objects, StartPoints, Classes-Parameters, Dust-Effect \\
     Interfejs & 10 & UI-Coins, UI-Health-Bar, Information-Panel, Level-Timer, Minimap, Push-Button, Finish-Window, Finish-Window-Marker, UIAnimations, Buttons \\
     Sceny & 5 & All-Scenes, Bootstrap, Loading, Main-Menu, Main-Menu-Ball \\
     Usługi & 1 & Firebase-Settings \\
+    Efekty i~diagnostyka & 2 & Feedback, Diagnostics \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+Tak drobny podział wymaga uzasadnienia, ponieważ przy kilku tysiącach wierszy kodu
+narzut związany z~utrzymaniem plików \kod{.asmdef} jest zauważalny. Przyjęto zasadę, że
+zestaw odpowiada jednemu modułowi rozgrywki lub interfejsu, który może zmieniać się
+niezależnie od pozostałych, zgodnie z~kryterium ukrywania decyzji projektowych
+\cite{parnas}. Przyniosło to trzy korzyści. Po pierwsze, graf zależności jest jawny
+i~sprawdzany przez kompilator: np. moduł przeciwników nie może odwołać się do interfejsu
+użytkownika, a~wszystkie powiązania pomiędzy modułami przechodzą przez zestawy
+instalatorów, które pełnią rolę korzenia kompozycji. Po drugie, zmiana w~module powoduje
+ponowną kompilację tylko jego i~modułów od niego zależnych, co skraca cykl „zmiana --
+uruchomienie” w~edytorze. Po trzecie, nowe mechaniki dodawane w~późnej fazie projektu
+(ścigający, efekty dźwiękowe, rejestrator wydajności) trafiły do nowych zestawów bez
+modyfikowania zależności istniejących. Kosztem są liczne niewielkie zestawy, w~tym
+13~bez żadnych zależności, zawierające pojedyncze komponenty znacznikowe; część z~nich
+można by połączyć bez utraty powyższych zalet. Podział nie ma natomiast wpływu na rozmiar
+aplikacji wynikowej, ponieważ kompilator IL2CPP i~tak łączy wszystkie zestawy w~jedną
+bibliotekę natywną.
 
 \section{Konfiguracja parametrów rozgrywki}
 
@@ -229,9 +247,10 @@ Prefabrykaty przekazywane fabrykom są opakowane w~klasy takie jak \klasa{CoinPr
 Akcja wejściowa \kod{Move} pliku \kod{Player Input.inputactions} jest typu przycisk
 i~ma dwa powiązania: lewy przycisk myszy oraz naciśnięcie pierwszego dotyku na ekranie.
 Wciśnięcie wywołuje zdarzenie \kod{performed}, a~zwolnienie \kod{canceled}. Pozycję
-wskaźnika odczytuje statyczna klasa \klasa{PlayerPointer} z~uogólnionego wskaźnika
-\klasa{Pointer}, obsługującego mysz. Wariant odczytujący pozycję pierwszego dotyku
-z~urządzenia \klasa{Touchscreen} jest wybierany dyrektywą kompilacji warunkowej.
+wskaźnika odczytuje statyczna klasa \klasa{PlayerPointer}. W~wersji na Androida,
+wybieranej dyrektywą kompilacji warunkowej \kod{\#if UNITY\_ANDROID \&\& !UNITY\_EDITOR},
+odczytuje ona pozycję pierwszego dotyku z~urządzenia \klasa{Touchscreen}, a~w~edytorze
+pozycję uogólnionego wskaźnika \klasa{Pointer}, obsługującego mysz.
 
 Po wciśnięciu klasa \klasa{BallInputLogic} rzutuje promień z~kamery przez punkt ekranu
 i~sprawdza, czy pierwszy trafiony zderzacz należy do kuli. Wywołanie \kod{Physics.Raycast}
@@ -239,13 +258,13 @@ otrzymuje parametr \kod{QueryTriggerInteraction.Ignore}, więc pole przyspieszaj
 apteczka, w~których stoi kula, nie przesłaniają jej. Tylko gest rozpoczęty na kuli
 generuje zdarzenia wciśnięcia i~zwolnienia przekazywane dalej. Zdarzenie wciśnięcia
 aktywuje linię celowniczą (komponent \klasa{LineRenderer} rysowany w~każdym kroku fizyki
-od kuli do punktu podłoża pod kursorem) oraz zapamiętuje punkt początkowy gestu
+od kuli do punktu podłoża pod palcem) oraz zapamiętuje punkt początkowy gestu
 (rysunek~\ref{rys:celowanie}).
 
 \begin{figure}[!htb]
   \centering
   \zrzut[0.66\textwidth]{poziom1_celowanie}
-  \caption{Celowanie: linia od kuli do punktu podłoża pod kursorem; po zwolnieniu kula
+  \caption{Celowanie: linia od kuli do punktu podłoża pod palcem; po zwolnieniu kula
     porusza się w~kierunku przeciwnym; \zrodloWlasne}
   \label{rys:celowanie}
 \end{figure}
@@ -752,7 +771,7 @@ z~najlepszym zapisanym czasem, zapisuje statystyki i~publikuje wynik we~właści
 reaktywnej. Utrata zdrowia jedynie zatrzymuje pomiar. Czas jest formatowany jako
 \kod{mm:ss.cc} na podstawie liczby pełnych setnych sekundy, co eliminuje błędne wartości
 typu \kod{00:60.00} powstające przy zaokrąglaniu i~uniezależnia zapis od ustawień
-regionalnych systemu.
+regionalnych telefonu.
 
 \begin{lstlisting}[caption={Zakończenie pomiaru czasu w~klasie LevelTimerLogic; \zrodloWlasne},label=lst:czas]
 public void Finish()
@@ -772,11 +791,12 @@ public void Finish()
 \end{lstlisting}
 
 Wyniki są przechowywane w~mechanizmie \klasa{PlayerPrefs} \cite{unity-playerprefs}, który
-w~systemie Windows zapisuje dane w~rejestrze. Klasa \klasa{LevelStatistics} buduje klucze z~nazwy poziomu
+na Androidzie zapisuje dane w~pliku preferencji aplikacji, a~w~edytorze w~rejestrze
+systemu Windows. Klasa \klasa{LevelStatistics} buduje klucze z~nazwy poziomu
 (tabela~\ref{tab:klucze}), dzięki czemu dodanie nowego poziomu nie wymaga zmian w~kodzie.
 Łączny czas gry zapisuje komponent \klasa{LevelStatisticsRecorder} przy opuszczeniu
-poziomu oraz przy wstrzymaniu aplikacji, dzięki czemu wynik nie zostaje utracony, nawet
-jeśli proces zostanie zakończony bez wywołania metod zamykających.
+poziomu oraz przy przejściu aplikacji w~tło, ponieważ system Android może zakończyć
+proces aplikacji działającej w~tle bez wywołania metod zamykających.
 
 \begin{table}[!htb]
   \centering
@@ -816,7 +836,7 @@ otwarciu. Okno końca poziomu jest wspólne dla wygranej i~przegranej; panel z~c
 przejścia jest w~nim widoczny tylko wtedy, gdy wynik poziomu został opublikowany, czyli
 po dotarciu do mety (rysunek~\ref{rys:wyniki}a).
 
-\section{Przepływ scen, usługi zewnętrzne i walidacja konfiguracji}
+\section{Przepływ scen, usługi zewnętrzne i budowanie wersji Android}
 
 Przejścia pomiędzy scenami realizuje komponent \klasa{SceneLoader}. W~edytorze scena
 docelowa jest wybierana w~inspektorze jako zasób typu \klasa{SceneAsset}, a~metoda
@@ -853,12 +873,15 @@ reklam z~nagrodą i~implementuje interfejs zdarzeń reklamy \cite{appodeal}. Kla
 została jeszcze podłączona do żadnej sceny, a~sposób nagradzania gracza pozostaje
 elementem dalszego rozwoju.
 
-Skrypt edytora implementujący interfejs \klasa{IPreprocessBuildWithReport} jest wywoływany
-przed każdym budowaniem aplikacji. Sprawdza on, czy wszystkie sceny istnieją, i~waliduje
-pliki konfiguracyjne (listing~\ref{lst:walidacja}). Walidacja wyszukuje przez refleksję
-wszystkie klasy dziedziczące po \klasa{AbstractConfiguration<T>} i~wywołuje ich metodę
-\kod{Load}, więc brak pliku, sekcji lub wartości przerywa budowanie, zamiast ujawnić się
-dopiero w~trakcie gry.
+Budowanie wersji na Androida zautomatyzowano w~skrypcie edytora \klasa{AndroidBuild}.
+Metoda \kod{BuildApk} przełącza platformę docelową, ustawia zaplecze IL2CPP i~architektury
+ARMv7 oraz ARM64, po czym buduje plik APK ze wszystkich włączonych scen. Klasa implementuje
+też interfejs \klasa{IPreprocessBuildWithReport}, więc przed każdym budowaniem sprawdza,
+czy sceny istnieją, przygotowuje lokalne repozytorium Maven z~bibliotekami Firebase
+i~waliduje wszystkie pliki konfiguracyjne (listing~\ref{lst:walidacja}). Walidacja
+wyszukuje przez refleksję wszystkie klasy dziedziczące po
+\klasa{AbstractConfiguration<T>} i~wywołuje ich metodę \kod{Load}, więc brak pliku,
+sekcji lub wartości przerywa budowanie, zamiast ujawnić się dopiero na telefonie.
 
 \begin{lstlisting}[caption={Walidacja plików konfiguracyjnych przed budowaniem; \zrodloWlasne},label=lst:walidacja]
 private static void ValidateConfigurations()
@@ -880,3 +903,23 @@ private static void ValidateConfigurations()
     }
 }
 \end{lstlisting}
+
+Skrypt PowerShell \sciezka{Build-Android.ps1} kopiuje katalogi \kod{Assets},
+\kod{Packages} i~\kod{ProjectSettings} do osobnego katalogu roboczego i~uruchamia
+w~nim edytor w~trybie wsadowym z~metodą \kod{BuildApk}. Dzięki temu budowanie nie blokuje
+projektu otwartego w~edytorze. Zbudowany plik APK ma rozmiar 172,8~MB. Po rozpakowaniu
+największą część zajmują biblioteki natywne dla architektur ARM64 (102,5~MB, w~tym
+75,3~MB kodu gry i~bibliotek przetłumaczonego przez IL2CPP) i~ARMv7 (83,8~MB) oraz
+12~plików DEX o~łącznym rozmiarze 99,3~MB z~kodem bibliotek Androida dołączanych przez
+wtyczki Appodeal i~Firebase. Zasoby gry zajmują 40,4~MB.
+
+Na potrzeby pomiarów na platformie dodatkowej przygotowano zestaw \kod{Diagnostics}
+z~komponentem \klasa{PerformanceLogger}. Komponent jest tworzony automatycznie po
+wczytaniu pierwszej sceny (atrybut \kod{RuntimeInitializeOnLoadMethod}), przetrwa zmiany
+scen i~co sekundę dopisuje do pliku CSV w~katalogu danych aplikacji jeden wiersz: nazwę
+sceny i~liczbę aktywnych obiektów, średnią liczbę klatek na sekundę, średni i~maksymalny
+czas klatki, czas pracy wątku głównego procesora i~procesora graficznego odczytany przez
+\klasa{FrameTimingManager} (o~ile urządzenie go udostępnia), ilość pamięci przydzielonej i~zarezerwowanej przez silnik oraz
+zajętość sterty zarządzanej i~liczbę odśmieceń. W~nagłówku pliku zapisywane są model
+urządzenia, procesor, karta graficzna, ilość pamięci i~parametry ekranu. Sam pomiar nie
+tworzy obiektów w~każdej klatce, więc nie zaburza mierzonych wartości alokacji.

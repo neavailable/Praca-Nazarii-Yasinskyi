@@ -7,9 +7,12 @@
 W~ramach pracy zaprojektowano i~zaimplementowano trójwymiarową grę zręcznościową
 w~silniku Unity. Gra zawiera trzy poziomy, kompletny przepływ od menu
 głównego przez ekran ładowania do rozgrywki i~okna końca poziomu, system punktów życia,
-dwa typy przeciwników, sześć mechanizmów zmieniających ruch kuli (pola przyspieszające,
-odbijacze, obracające się belki, ruchome ściany, wiatr i~przycisk \emph{Push}), minimapę
-oraz pomiar czasu z~zapisem statystyk. Gra działa w~edytorze Unity w~systemie Windows.
+trzy typy przeciwników, sześć mechanizmów zmieniających ruch kuli (pola przyspieszające,
+odbijacze, obracające się belki, ruchome ściany, wiatr i~przycisk \emph{Push}), minimapę,
+limit czasu oraz pomiar czasu z~zapisem statystyk. Platformą podstawową gry jest komputer
+z~systemem Windows; dodatkowo gra działa na urządzeniach z~systemem Android w~wersji 9 lub
+nowszej, na których również ją przetestowano; na telefonie \TelefonTestowy{} utrzymywała
+stałe 30~klatek na sekundę na wszystkich poziomach.
 
 \section{Podsumowanie realizacji celów}
 
@@ -17,7 +20,7 @@ Cel główny pracy został osiągnięty. Zrealizowano mechanikę zbierania monet
 z~warunkiem odblokowania mety, sterowanie gestem przeciągnięcia, odbicia i~tarcie, system
 przeciwników o~zachowaniach autonomicznych (patrol kaktusów) oraz punkty życia z~leczeniem.
 Architekturę oparto na wstrzykiwaniu zależności z~biblioteką Zenject i~podziale kodu na
-50~zestawów kompilacji, a~logikę rozgrywki oddzielono od komponentów silnika. Interfejs
+53~zestawy kompilacji, a~logikę rozgrywki oddzielono od komponentów silnika. Interfejs
 użytkownika zbudowano w~podejściu MVVM, a~komunikację pomiędzy modułami oparto na
 strumieniach biblioteki R3 i~operacjach asynchronicznych UniTask. Efekty cząsteczkowe
 korzystają z~puli obiektów, a~monety z~analogicznego mechanizmu wielokrotnego użycia.
@@ -25,6 +28,9 @@ korzystają z~puli obiektów, a~monety z~analogicznego mechanizmu wielokrotnego 
 Część założeń wniosku zrealizowano w~zmienionej formie. Zamiast biblioteki UniRx
 wykorzystano R3, którą autor UniRx wskazuje jako jej rozwiniętą wersję; zmiana ta nie
 wpłynęła na architekturę, ponieważ obie biblioteki opierają się na tych samych pojęciach.
+Zgodnie z~wnioskiem platformą podstawową pozostał komputer sterowany myszą, a~wersja na
+system Android powstała jako platforma dodatkowa, ponieważ sterowanie gestem okazało się
+naturalne także dla ekranu dotykowego.
 Zapis danych obejmuje lokalne statystyki poziomów, a~integracja z~Firebase została
 ograniczona do inicjalizacji i~weryfikacji zależności. Przygotowana obsługa reklam
 z~nagrodą Appodeal nie została jeszcze podłączona do rozgrywki.
@@ -32,7 +38,7 @@ z~nagrodą Appodeal nie została jeszcze podłączona do rozgrywki.
 \section{Najważniejsze wnioski}
 
 Pierwszy wniosek dotyczy kosztów i~korzyści wstrzykiwania zależności w~grze tej skali.
-Kod gry liczy 256~plików, z~czego znaczną część stanowią bindery, klasy danych i~komponenty
+Kod gry liczy 270~plików, z~czego znaczną część stanowią bindery, klasy danych i~komponenty
 znacznikowe. Dla małej gry jest to narzut wyraźny, jednak w~zamian każda klasa jawnie
 deklaruje swoje zależności, a~żadna nie wyszukuje obiektów w~scenie. Dodanie w~późnej fazie
 projektu wiatru, minimapy, licznika czasu, apteczek i~trzech typów przeszkód wymagało
@@ -67,11 +73,32 @@ rozwojem.
 Najbliższe prace powinny objąć usprawnienia wskazane w~testach: normalizację długości
 gestu względem rozmiaru lub gęstości pikseli ekranu, przeniesienie tworzenia kuli do etapu
 inicjalizacji kontenera, obsługę wyczerpania puli efektów oraz eliminację alokacji przy
-aktualizacji licznika czasu. Klasy logiki nie zależą od komponentów silnika, więc można je
-objąć testami jednostkowymi w~trybie edycji pakietu Unity Test Framework bez uruchamiania
-scen. Warto również wykonać systematyczne pomiary wydajności na komputerach o~różnej wydajności.
+aktualizacji licznika czasu. Do najważniejszych zagadnień dalszego rozwoju należą też:
+\begin{enumerate}[leftmargin=1.9cm, itemsep=1pt]
+  \item przeprowadzenie pełnych testów na kilku urządzeniach z~systemem Android
+        o~różnych rozdzielczościach i~gęstościach pikseli ekranów dotykowych, ze szczególnym
+        uwzględnieniem wpływu gęstości pikseli na moc strzału,
+  \item zdjęcie domyślnego limitu 30~klatek na sekundę na Androidzie (ustawienie
+        \kod{Application.targetFrameRate} na częstotliwość odświeżania ekranu), ponieważ
+        pomiary wykazały zapas wydajności,
+  \item rozszerzenie pomiarów wydajności o~dłuższe sesje, kilka klas urządzeń oraz
+        sztuczne zwiększanie liczby aktywnych obiektów, aby wyznaczyć granicę płynnej
+        rozgrywki; rejestrator \klasa{PerformanceLogger} pozwala zbierać takie dane bez
+        zmian w~kodzie gry,
+  \item objęcie klas logiki, które nie zależą od komponentów silnika, testami
+        jednostkowymi w~trybie edycji pakietu Unity Test Framework, bez uruchamiania scen,
+  \item weryfikacja stopnia modularyzacji: połączenie zestawów kompilacji zawierających
+        pojedyncze komponenty znacznikowe i~pomiar czasu ponownej kompilacji przed i~po
+        zmianie, tak aby liczba zestawów wynikała z~mierzalnej korzyści,
+  \item zmniejszenie pakietu instalacyjnego, którego największą część stanowią biblioteki
+        natywne dwóch architektur procesorów oraz kod bibliotek Firebase i~Appodeal:
+        publikacja w~formacie Android App Bundle, w~którym sklep dostarcza urządzeniu
+        tylko kod jego architektury, rezygnacja z~architektury ARMv7, usunięcie
+        nieużywanych modułów reklamowych oraz wyższy poziom usuwania nieużywanego kodu
+        przez IL2CPP.
+\end{enumerate}
 
-Z~punktu widzenia gracza naturalnymi kierunkami rozwoju są: warstwa dźwiękowa, lokalizacja
+Z~punktu widzenia gracza naturalnymi kierunkami rozwoju są: muzyka, lokalizacja
 interfejsu na język polski, kolejne poziomy oraz edytor poziomów wykorzystujący istniejący
 mechanizm punktów startowych. Firebase, już zainicjalizowany w~grze, umożliwia dodanie
 zapisu postępów w~chmurze i~globalnych tablic najlepszych czasów, a~przygotowana klasa
@@ -80,8 +107,9 @@ reklam z~nagrodą może posłużyć do przywracania zdrowia w~zamian za obejrzen
 \section{Obszary zastosowania opracowanych rozwiązań}
 
 Zastosowana architektura może posłużyć jako szablon dla innych niewielkich gier
-tworzonych w~Unity. Elementy takie jak wczytywanie konfiguracji z~walidacją przed
-budowaniem, binder jako jednostka rejestracji powiązań czy generyczne klasy MVVM dla prostych
-paneli interfejsu nie zależą od mechaniki tej konkretnej gry. Projekt może być także materiałem dydaktycznym pokazującym
+tworzonych w~Unity, zarówno na komputery, jak i~na urządzenia mobilne. Elementy takie jak wczytywanie konfiguracji z~walidacją przed
+budowaniem, binder jako jednostka rejestracji powiązań, generyczne klasy MVVM dla prostych
+paneli interfejsu czy zautomatyzowane budowanie w~osobnej kopii projektu nie zależą od
+mechaniki tej konkretnej gry. Projekt może być także materiałem dydaktycznym pokazującym
 zastosowanie wstrzykiwania zależności i~programowania reaktywnego w~silniku, w~którym
 podejścia te nie są narzucane przez sam silnik.
